@@ -11,8 +11,8 @@ class CatalogExercise(Base):
     """An exercise in the built-in library everyone picks from (admins edit it).
 
     Picking one creates the user's own exercise (app/models/exercise.py) with
-    the same name; the library only supplies suggestions, the Chinese name and
-    the muscle group. Names are unique ignoring case.
+    the same name; the library only supplies suggestions, the Chinese name, the
+    muscle group and the demo. Names are unique ignoring case.
     """
 
     __tablename__ = "catalog_exercises"
@@ -29,6 +29,9 @@ class CatalogExercise(Base):
     muscle_group: Mapped[str] = mapped_column(String(20))
     # What a set of it is: weight × reps, a time, or a time and a distance (LogType).
     log_type: Mapped[str] = mapped_column(String(10), default="reps", server_default="reps")
+    # Which demo animation shows how it's done: the id of one the frontend
+    # bundles (public/demos/<id>.webp, see src/lib/demos.js), or none.
+    demo: Mapped[str | None] = mapped_column(String(10))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, server_default=func.now()
     )

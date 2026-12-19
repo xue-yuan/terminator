@@ -20,14 +20,23 @@ def _optional(max_length: int):
     ]
 
 
+# A demo animation the frontend bundles, by its four-digit id (src/lib/demos.js).
+DemoId = Annotated[Annotated[str, StringConstraints(pattern=r"^\d{4}$")] | None, BeforeValidator(_blank_to_none)]
+
+
 class CatalogIn(BaseModel):
-    """An entry of the built-in exercise library (admins only)."""
+    """An entry of the built-in exercise library (admins only).
+
+    Leaving `demo` out keeps the entry's demo (an older app doesn't send it);
+    null removes it.
+    """
 
     name: Name
     zh: _optional(100) = None
     aka: _optional(300) = None
     muscle_group: MuscleGroup
     log_type: LogType = "reps"
+    demo: DemoId = None
 
     _legacy = field_validator("muscle_group", mode="before")(file_legacy_group)
 
@@ -41,5 +50,6 @@ class CatalogOut(BaseModel):
     aka: str | None
     muscle_group: MuscleGroup
     log_type: LogType
+    demo: str | None
 
     _legacy = field_validator("muscle_group", mode="before")(file_legacy_group)

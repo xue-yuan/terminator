@@ -1,5 +1,6 @@
 """The built-in exercise library: suggestions everyone sees when naming an
-exercise, with a Chinese name, other names and a muscle group. Admins edit it.
+exercise, with a Chinese name, other names, a muscle group and a demo
+animation. Admins edit it.
 
 Changing an entry never touches anyone's own exercises: those were copied
 from it by name when picked, and belong to their owner from then on.
@@ -14,6 +15,11 @@ from app.models.catalog import CatalogExercise
 from app.models.workout import utcnow
 from app.schemas.catalog import CatalogIn
 from app.services.errors import Conflict, NotFound
+
+# Bump it when entries gain a field (2: demo). Devices then download the library
+# again once a backend that sends the field is live: the migration that added
+# it moved updated_at while the old backend, which leaves it out, was serving.
+SHAPE = 2
 
 
 class CatalogService:
@@ -43,7 +49,8 @@ class CatalogService:
         if entry is None:
             raise NotFound
         await self._check_name(data.name, entry_id)
-        for key, value in data.model_dump().items():
+        # An app from before demos doesn't send one: keep it rather than wipe it.
+        for key, value in data.model_dump(exclude=None if "demo" in data.model_fields_set else {"demo"}).items():
             setattr(entry, key, value)
         entry.updated_at = utcnow()
         await self.db.commit()
@@ -57,6 +64,7 @@ class CatalogService:
             await self.db.commit()
 
     async def fingerprint(self) -> tuple:
-        """Changes on every add, edit and delete (see app/services/sync.py)."""
+        """Changes on every add, edit and delete (see app/services/sync.py), and
+        with SHAPE."""
         stmt = select(func.count(), func.max(CatalogExercise.updated_at))
-        return tuple((await self.db.execute(stmt)).one())
+        return (SHAPE, *(await self.db.execute(stmt)).one())

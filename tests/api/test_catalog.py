@@ -44,6 +44,7 @@ async def test_admin_adds_edits_and_removes_exercises_everyone_sees(client, admi
         "aka": "機械下胸 下胸機械",
         "muscle_group": "chest",
         "log_type": "reps",  # the default: weight × reps
+        "demo": None,
     }
     await client.post(URL, json={"name": "Ab Wheel Rollout", "muscle_group": "core"}, headers=admin["headers"])
     r = await client.post(
@@ -68,6 +69,28 @@ async def test_admin_adds_edits_and_removes_exercises_everyone_sees(client, admi
     assert (await client.delete(f"{URL}/{entry['id']}", headers=admin["headers"])).status_code == 204
     assert (await client.delete(f"{URL}/{entry['id']}", headers=admin["headers"])).status_code == 204  # idempotent
     assert [e["name"] for e in (await client.get(URL, headers=sarah["headers"])).json()] == ["Ab Wheel Rollout"]
+
+
+async def test_an_entry_can_show_a_demo(client, admin, member):
+    r = await client.post(URL, json={"name": "Pec Deck", "muscle_group": "chest", "demo": "0596"}, headers=admin["headers"])
+    assert (r.status_code, r.json()["demo"]) == (201, "0596")
+    entry = r.json()
+    assert (await client.get(URL, headers=member["headers"])).json()[0]["demo"] == "0596"
+
+    # An app from before demos doesn't send one: the entry keeps it.
+    r = await client.put(f"{URL}/{entry['id']}", json={"name": "Pec Deck", "zh": "蝴蝶機", "muscle_group": "chest"}, headers=admin["headers"])
+    assert (r.json()["zh"], r.json()["demo"]) == ("蝴蝶機", "0596")
+    r = await client.put(f"{URL}/{entry['id']}", json={"name": "Pec Deck", "muscle_group": "chest", "demo": "0155"}, headers=admin["headers"])
+    assert r.json()["demo"] == "0155"
+    for none in (None, "", "  "):
+        r = await client.put(f"{URL}/{entry['id']}", json={"name": "Pec Deck", "muscle_group": "chest", "demo": none}, headers=admin["headers"])
+        assert (r.status_code, r.json()["demo"]) == (200, None), none
+        await client.put(f"{URL}/{entry['id']}", json={"name": "Pec Deck", "muscle_group": "chest", "demo": "0155"}, headers=admin["headers"])
+
+    for bad in ("596", "05960", "abcd", "../x", 596):
+        body = {"name": "Pec Deck", "muscle_group": "chest", "demo": bad}
+        assert (await client.put(f"{URL}/{entry['id']}", json=body, headers=admin["headers"])).status_code == 422, bad
+        assert (await client.post(URL, json=body | {"name": "Other"}, headers=admin["headers"])).status_code == 422, bad
 
 
 async def test_names_are_unique_ignoring_case(client, admin):
@@ -136,3 +159,16 @@ def test_the_migrated_catalog_is_valid():
         # Old groups were split later (e1f3b5c7a9d2, b8c4e7f1a2d6; tested in test_muscle_groups.py).
         assert entry.muscle_group == (legacy_group(muscle, name, zh, aka) if muscle in LEGACY_GROUPS else muscle), name
         assert zh and entry.muscle_group in get_args(MuscleGroup), name
+
+
+def test_the_migrated_demos_are_valid():
+    """Demos the library's entries got (f50e23c6b1fb): one per name, valid ids."""
+    path = next(Path(__file__).parents[2].glob("alembic/versions/*_library_demos.py"))
+    spec = importlib.util.spec_from_file_location("library_demos", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+
+    names = [name.lower() for name, _ in migration.DEMOS]
+    assert len(names) == len(set(names)) > 80
+    for name, demo in migration.DEMOS:
+        assert CatalogIn(name=name, muscle_group="chest", demo=demo).demo == demo, name
