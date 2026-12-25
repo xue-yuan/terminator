@@ -11,10 +11,12 @@ from app.models.user import User
 from app.services.access import AccessService
 from app.services.auth import AuthService
 from app.services.backup import BackupService
+from app.services.body_measurement import BodyMeasurementService
 from app.services.body_weight import BodyWeightService
 from app.services.catalog import CatalogService
 from app.services.community import CommunityService
 from app.services.exercise import ExerciseService
+from app.services.goal import GoalService
 from app.services.plan import PlanService
 from app.services.progress import ProgressService
 from app.services.recap import RecapService
@@ -87,6 +89,14 @@ def _body_weight_service(db: DB) -> BodyWeightService:
     return BodyWeightService(db)
 
 
+def _body_measurement_service(db: DB) -> BodyMeasurementService:
+    return BodyMeasurementService(db)
+
+
+def _goal_service(db: DB) -> GoalService:
+    return GoalService(db)
+
+
 def _catalog_service(db: DB) -> CatalogService:
     return CatalogService(db)
 
@@ -121,6 +131,8 @@ ExerciseSvc = Annotated[ExerciseService, Depends(_exercise_service)]
 PlanSvc = Annotated[PlanService, Depends(_plan_service)]
 SummarySvc = Annotated[SummaryService, Depends(_summary_service)]
 BodyWeightSvc = Annotated[BodyWeightService, Depends(_body_weight_service)]
+BodyMeasurementSvc = Annotated[BodyMeasurementService, Depends(_body_measurement_service)]
+GoalSvc = Annotated[GoalService, Depends(_goal_service)]
 BackupSvc = Annotated[BackupService, Depends(_backup_service)]
 AccessSvc = Annotated[AccessService, Depends(_access_service)]
 CatalogSvc = Annotated[CatalogService, Depends(_catalog_service)]

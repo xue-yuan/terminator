@@ -70,6 +70,7 @@ async def test_backup_restores_into_another_account_and_reimport_updates(client,
         "plans_created": 1,
         "plans_skipped": 0,
         "body_weights": 1,
+        "body_measurements": 0,
     }
     restored = (await client.get("/api/v1/export", headers=other["headers"])).json()
     assert shape(restored) == shape(backup)
@@ -85,6 +86,7 @@ async def test_backup_restores_into_another_account_and_reimport_updates(client,
         "plans_created": 0,
         "plans_skipped": 1,
         "body_weights": 1,
+        "body_measurements": 0,
     }
     assert shape((await client.get("/api/v1/export", headers=other["headers"])).json()) == shape(backup)
 

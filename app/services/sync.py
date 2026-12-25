@@ -14,8 +14,10 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.models.body_measurement import BodyMeasurement
 from app.models.body_weight import BodyWeight
 from app.models.exercise import Exercise
+from app.models.goal import Goal
 from app.models.high_five import HighFive
 from app.models.plan import Plan, PlanDay, PlanExercise
 from app.models.progress import AchievementUnlock
@@ -71,6 +73,8 @@ class SyncService:
         workouts = await self._count_and_latest(Workout, user.id)
         exercises = await self._count_and_latest(Exercise, user.id)
         body_weights = await self._count_and_latest(BodyWeight, user.id)
+        measurements = await self._count_and_latest(BodyMeasurement, user.id)
+        goals = await self._count_and_latest(Goal, user.id)
         plans = await self._plans(user.id)
         catalog = await CatalogService(self.db).fingerprint()
         # Titles given by hand: no workout moves when one arrives, so it counts by itself.
@@ -106,6 +110,9 @@ class SyncService:
             "activity": _digest(workouts),
             "plans": _digest(plans, exercises),
             "body_weights": _digest(body_weights),
+            "body_measurements": _digest(measurements),
+            # (A merge that moves goals to another exercise bumps their updated_at.)
+            "goals": _digest(goals),
             # The exercise library is shared: the same for everyone.
             "catalog": _digest(catalog),
             "summary": _digest(workouts, plans, user.active_plan_id),

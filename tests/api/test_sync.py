@@ -32,6 +32,8 @@ async def test_fingerprints_move_only_with_their_data(client, user, make_user):
         "activity",
         "plans",
         "body_weights",
+        "body_measurements",
+        "goals",
         "catalog",
         "summary",
         "progress",

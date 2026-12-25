@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.exercise import Exercise
+from app.models.goal import Goal
 from app.models.plan import PlanExercise
 from app.models.workout import Workout, WorkoutItem, WorkoutSet, utcnow
 from app.schemas.exercise import (
@@ -310,6 +311,13 @@ class ExerciseService:
             update(PlanExercise)
             .where(PlanExercise.exercise_id == source_id)
             .values(exercise_id=target_id)
+            .execution_options(synchronize_session=False)
+        )
+        # Goals for it go along (deleting `source` would delete them).
+        await self.db.execute(
+            update(Goal)
+            .where(Goal.exercise_id == source_id)
+            .values(exercise_id=target_id, updated_at=utcnow())
             .execution_options(synchronize_session=False)
         )
         for key in ("muscle_group", "log_type", "notes", "rep_min", "rep_max", "increment", "rest_seconds"):

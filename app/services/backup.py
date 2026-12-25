@@ -15,11 +15,14 @@ from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.body_measurement import BodyMeasurement
 from app.models.body_weight import BodyWeight
 from app.models.exercise import Exercise
 from app.models.plan import Plan
 from app.models.workout import Workout, utcnow
+from app.schemas.body_measurement import BodyMeasurementIn
 from app.schemas.backup import (
+    BackupBodyMeasurement,
     BackupBodyWeight,
     BackupExercise,
     BackupIn,
@@ -28,6 +31,7 @@ from app.schemas.backup import (
 )
 from app.schemas.plan import PlanDayIn, PlanExerciseIn, PlanIn
 from app.schemas.workout import WorkoutOut
+from app.services.body_measurement import BodyMeasurementService
 from app.services.body_weight import BodyWeightService
 from app.services.exercise import ExerciseService
 from app.services.plan import PlanService
@@ -71,12 +75,14 @@ class BackupService:
         workouts = await WorkoutService(self.db).list_for_user(user_id, limit=None)
         plans = await PlanService(self.db).list_own(user_id)
         weights = await BodyWeightService(self.db).list(user_id, limit=None)
+        measurements = await BodyMeasurementService(self.db).list(user_id, limit=None)
         return BackupOut(
             exported_at=datetime.now(UTC),
             exercises=[BackupExercise.model_validate(e, from_attributes=True) for e in exercises],
             workouts=[WorkoutOut.model_validate(w) for w in workouts],
             plans=[_plan_in(p) for p in plans],
             body_weights=[BackupBodyWeight.model_validate(b, from_attributes=True) for b in weights],
+            body_measurements=[BackupBodyMeasurement.model_validate(m, from_attributes=True) for m in measurements],
         )
 
     def _own_id(self, user_id: int, key: str) -> UUID:
@@ -136,6 +142,7 @@ class BackupService:
             plans_created += 1
 
         weights = await self._import_body_weights(user_id, data.body_weights)
+        measurements = await self._import_body_measurements(user_id, data.body_measurements)
         # The steps above commit only when they have something to import: a
         # backup of exercises alone must not be left in a flushed transaction.
         await self.db.commit()
@@ -146,6 +153,7 @@ class BackupService:
             plans_created=plans_created,
             plans_skipped=len(data.plans) - plans_created,
             body_weights=weights,
+            body_measurements=measurements,
         )
 
     async def _import_exercises(
@@ -172,6 +180,19 @@ class BackupService:
             out[e.id] = (target.id, created)
         await self.db.flush()
         return out
+
+    async def _import_body_measurements(self, user_id: int, entries: Sequence[BackupBodyMeasurement]) -> int:
+        """Like weigh-ins: by id, or a new one of ours when another account has that id."""
+        if not entries:
+            return 0
+        foreign = await self._foreign(BodyMeasurement, [e.id for e in entries], user_id, BodyMeasurement.id)
+        service = BodyMeasurementService(self.db)
+        for e in entries:
+            entry_id = self._own_id(user_id, str(e.id)) if e.id in foreign else e.id
+            data = BodyMeasurementIn.model_validate(e.model_dump(exclude={"id"}))
+            await service.upsert(user_id, entry_id, data, commit=False)
+        await self.db.commit()
+        return len(entries)
 
     async def _import_body_weights(self, user_id: int, entries: Sequence[BackupBodyWeight]) -> int:
         if not entries:
