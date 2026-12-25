@@ -24,6 +24,7 @@ from app.models.user import User
 from app.models.workout import Workout
 from app.services import achievements
 from app.services.catalog import CatalogService
+from app.services.team import community_week
 
 
 def _digest(*parts: object) -> str:
@@ -122,7 +123,8 @@ class SyncService:
                 granted,
                 everyone,
             ),
-            "community": _digest(everyone, fives, people),
+            # ...and the week: a new one brings a new goal even before anyone trains.
+            "community": _digest(everyone, fives, people, community_week()),
             "spotify": _digest(bool(settings.SPOTIFY_CLIENT_ID), spotify),
             "user": _digest(user.email, user.full_name, user.active_plan_id, settings.is_admin(user.email)),
         }

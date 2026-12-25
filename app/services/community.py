@@ -23,7 +23,7 @@ from app.services.access import members as access_members
 from app.services.achievements import find_tier, level_for, title_key
 from app.services.errors import Invalid, NotFound
 from app.services.progress import xp_totals
-from app.services.team import TeamService
+from app.services.team import LOOKBACK_WEEKS, TeamService
 
 
 class CommunityService:
@@ -73,6 +73,9 @@ class CommunityService:
                 streak += 1
             elif w is not week:  # the week under way can still make it
                 break
+        last = weeks[-2] if len(weeks) > 1 else None
+        # Full house, as app/services/team.py counts it: those who trained in the 4 weeks before, and you.
+        needed = set().union(*(set(w.first) for w in weeks[-1 - LOOKBACK_WEEKS : -1])) | {me.id}
         return TeamGoal(
             week_start=week.start,
             week_end=week.start + timedelta(weeks=1),
@@ -82,6 +85,9 @@ class CommunityService:
             trained=sorted(week.first),
             weeks_reached=len(reached),
             streak=streak,
+            last_week_reached=bool(last and last.reached and me.id in last.first),
+            full_house_needed=len(needed),
+            full_house_here=len(needed & set(week.first)),
         )
 
     async def feed(

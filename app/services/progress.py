@@ -516,6 +516,7 @@ class ProgressService:
                     hidden=a.hidden,
                     value=0 if secret else round(value, 2),
                     own=round(team.own[a.id], 2) if a.id in team.own else None,
+                    share=a.params.get("share") if a.category == COMMUNITY else None,
                     tiers=tiers,
                 )
             )

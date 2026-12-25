@@ -24,6 +24,7 @@ class AchievementOut(BaseModel):
     hidden: bool
     value: float  # where you are now (0 while hidden); for a community total, everyone's
     own: float | None = None  # a community total: your part of it
+    share: float | None = None  # a community total: the part of each tier's target that has to be yours
     tiers: list[TierOut]
 
 

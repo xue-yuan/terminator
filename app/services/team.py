@@ -80,6 +80,12 @@ def _monday(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
 
+def community_week(now: datetime | None = None) -> date:
+    """The Monday the community's week started on (COMMUNITY_TZ)."""
+    tz = ZoneInfo(settings.COMMUNITY_TZ)
+    return _monday((now or datetime.now(tz)).astimezone(tz).date())
+
+
 class TeamService:
     def __init__(self, db: AsyncSession, tz: ZoneInfo | None = None):
         self.db = db

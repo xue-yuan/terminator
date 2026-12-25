@@ -28,6 +28,11 @@ class TeamGoal(BaseModel):
     trained: list[int]  # ids of the players who trained this week
     weeks_reached: int  # weeks the goal was reached that you trained in
     streak: int  # of those, in a row up to now
+    last_week_reached: bool = False  # last week's goal was reached, and you trained that week
+    # Full house (全員到齊): everyone who trained in the 4 weeks before, and you, trains this week.
+    # Only how many, not who: who hasn't trained yet stays theirs to say.
+    full_house_needed: int = 0
+    full_house_here: int = 0  # of those, how many have trained this week
 
 
 class FeedItem(BaseModel):

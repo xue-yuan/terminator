@@ -77,6 +77,8 @@ async def test_running_totals_need_your_part(client, pair):
     s = await progress(client, sarah["headers"])
     k = await progress(client, kyle["headers"])
     assert (community(s, "team_bench")["value"], community(s, "team_bench")["own"]) == (500, 480)
+    assert community(s, "team_bench")["share"] == 0.05  # so the app can say how much has to be yours
+    assert community(s, "team_weeks")["share"] is None
     assert unlocked(s, "team_bench") == [500]
     assert (community(k, "team_bench")["own"], unlocked(k, "team_bench")) == (20, [])
     assert unlocked(k, "team_workouts") == []  # 2 workouts together, nowhere near 100
@@ -152,6 +154,26 @@ async def test_this_weeks_goal(client, pair):
     assert (goal["total"], goal["reached"], goal["weeks_reached"], goal["streak"]) == (3, True, 1, 1)
 
 
+async def test_the_goal_says_how_full_the_house_is_and_how_last_week_went(client, pair, make_user):
+    sarah, kyle = pair
+    newcomer = await make_user(email="john@example.com", name="John Connor")
+    now = datetime.now(UTC)
+    # Last week (a week ago is always last week): 3 between Sarah and Kyle, the goal. Reached.
+    for h, minutes in ((sarah, 1), (sarah, 2), (kyle, 3)):
+        await train(client, h["headers"], (now - timedelta(days=7) + timedelta(minutes=minutes)).isoformat())
+    # This week, Sarah so far.
+    await train(client, sarah["headers"], (now - timedelta(seconds=10)).isoformat())
+
+    goal = (await client.get("/api/v1/community/goal", headers=kyle["headers"])).json()
+    assert goal["last_week_reached"] is True
+    # Sarah and Kyle trained in the weeks before: a full house needs them both, and Sarah is here.
+    assert (goal["full_house_needed"], goal["full_house_here"]) == (2, 1)
+
+    theirs = (await client.get("/api/v1/community/goal", headers=newcomer["headers"])).json()
+    assert theirs["last_week_reached"] is False  # reached, but John wasn't part of it
+    assert (theirs["full_house_needed"], theirs["full_house_here"]) == (3, 1)  # John counts too, for his own
+
+
 async def test_feed_says_who_and_when_and_takes_high_fives(client, pair):
     sarah, kyle = pair
     mine = await train(client, sarah["headers"], "2026-11-20T10:00:00Z", duration=1800)
@@ -209,4 +231,20 @@ async def test_sync_state_follows_the_community(client, pair):
     await train(client, sarah["headers"], "2026-11-21T09:00:00Z")
     third = (await state()).json()
     await client.put(f"/api/v1/community/feed/{theirs}/high-five", headers=sarah["headers"])
-    assert (await state()).json()["community"] != third["community"]
+    fourth = (await state()).json()
+    assert fourth["community"] != third["community"]
+
+
+async def test_a_new_week_moves_the_community_fingerprint(client, pair, monkeypatch):
+    """A new week has a new goal, even before anyone trains, so the app fetches it."""
+    from datetime import date
+
+    from app.services import sync
+
+    sarah, _ = pair
+    monkeypatch.setattr(sync, "community_week", lambda: date(2026, 11, 16))
+    before = (await client.get("/api/v1/sync/state", headers=sarah["headers"])).json()
+    monkeypatch.setattr(sync, "community_week", lambda: date(2026, 11, 23))
+    after = (await client.get("/api/v1/sync/state", headers=sarah["headers"])).json()
+    assert after["community"] != before["community"]
+    assert after["workouts"] == before["workouts"]
