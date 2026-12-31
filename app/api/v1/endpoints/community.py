@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import AwareDatetime
 
-from app.api.deps import CommunitySvc, CurrentUser
+from app.api.deps import CommunitySvc, CurrentUser, PushSvc
 from app.schemas.community import FeedItem, HighFiveIn, Player, TeamGoal
 from app.services.errors import Invalid, NotFound
 
@@ -34,19 +34,21 @@ async def read_feed(
     return await service.feed(user, before, limit, since)
 
 
-async def _high_five(user, service, workout_id: UUID, on: bool) -> None:
+async def _high_five(user, service, workout_id: UUID, on: bool, push=None) -> None:
     try:
-        await service.high_five(user, workout_id, on)
+        workout = await service.high_five(user, workout_id, on)
     except NotFound:
         raise HTTPException(status_code=404, detail="Workout not found") from None
     except Invalid as err:
         raise HTTPException(status_code=400, detail=str(err)) from None
+    if push is not None:
+        await push.high_fived(user, workout)
 
 
 @router.put("/feed/{workout_id}/high-five", status_code=status.HTTP_204_NO_CONTENT)
-async def put_high_five(workout_id: UUID, user: CurrentUser, service: CommunitySvc) -> None:
-    """High-five someone's workout. Idempotent."""
-    await _high_five(user, service, workout_id, True)
+async def put_high_five(workout_id: UUID, user: CurrentUser, service: CommunitySvc, push: PushSvc) -> None:
+    """High-five someone's workout (its owner is told, once). Idempotent."""
+    await _high_five(user, service, workout_id, True, push)
 
 
 @router.delete("/feed/{workout_id}/high-five", status_code=status.HTTP_204_NO_CONTENT)

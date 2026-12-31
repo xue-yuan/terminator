@@ -19,6 +19,7 @@ from app.services.exercise import ExerciseService
 from app.services.goal import GoalService
 from app.services.plan import PlanService
 from app.services.progress import ProgressService
+from app.services.push import PushService
 from app.services.recap import RecapService
 from app.services.spotify import SpotifyService
 from app.services.summary import SummaryService
@@ -125,6 +126,10 @@ def _community_service(db: DB) -> CommunityService:
     return CommunityService(db)
 
 
+def _push_service(db: DB) -> PushService:
+    return PushService(db)
+
+
 AuthSvc = Annotated[AuthService, Depends(_auth_service)]
 WorkoutSvc = Annotated[WorkoutService, Depends(_workout_service)]
 ExerciseSvc = Annotated[ExerciseService, Depends(_exercise_service)]
@@ -140,3 +145,4 @@ SpotifySvc = Annotated[SpotifyService, Depends(_spotify_service)]
 ProgressSvc = Annotated[ProgressService, Depends(_progress_service)]
 RecapSvc = Annotated[RecapService, Depends(_recap_service)]
 CommunitySvc = Annotated[CommunityService, Depends(_community_service)]
+PushSvc = Annotated[PushService, Depends(_push_service)]

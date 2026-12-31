@@ -2,7 +2,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
-from app.api.deps import CurrentUser, WorkoutSvc
+from app.api.deps import CurrentUser, PushSvc, WorkoutSvc
 from app.models.workout import Workout
 from app.schemas.workout import WorkoutActivity, WorkoutCreate, WorkoutIn, WorkoutOut
 from app.services.errors import Invalid, NotFound
@@ -32,7 +32,7 @@ async def workout_activity(user: CurrentUser, service: WorkoutSvc) -> list[Worko
 
 
 @router.post("/workouts/", response_model=WorkoutOut, status_code=status.HTTP_201_CREATED)
-async def create_workout(data: WorkoutCreate, user: CurrentUser, service: WorkoutSvc) -> Workout:
+async def create_workout(data: WorkoutCreate, user: CurrentUser, service: WorkoutSvc, push: PushSvc) -> Workout:
     workout_id = data.id or uuid4()
     try:
         await service.get(user.id, workout_id)
@@ -41,6 +41,7 @@ async def create_workout(data: WorkoutCreate, user: CurrentUser, service: Workou
     else:
         raise HTTPException(status_code=409, detail="Workout already exists; use PUT to update")
     workout, _ = await _upsert(service, user.id, workout_id, data)
+    await push.workout_created(user, workout)
     return workout
 
 
@@ -58,12 +59,14 @@ async def read_workout(workout_id: UUID, user: CurrentUser, service: WorkoutSvc)
     responses={201: {"description": "Created"}},
 )
 async def put_workout(
-    workout_id: UUID, data: WorkoutIn, user: CurrentUser, service: WorkoutSvc, response: Response
+    workout_id: UUID, data: WorkoutIn, user: CurrentUser, service: WorkoutSvc, push: PushSvc, response: Response
 ) -> Workout:
-    """Create or replace a workout by its client-generated id. Safe to retry."""
+    """Create or replace a workout by its client-generated id. Safe to retry.
+    A new one is news for the others (notifications), an edit isn't."""
     workout, created = await _upsert(service, user.id, workout_id, data)
     if created:
         response.status_code = status.HTTP_201_CREATED
+        await push.workout_created(user, workout)
     return workout
 
 

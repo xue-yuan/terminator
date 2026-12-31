@@ -138,8 +138,8 @@ class CommunityService:
             raise NotFound
         return workout
 
-    async def high_five(self, me: User, workout_uuid: UUID, on: bool = True) -> None:
-        """High-five someone's workout (idempotent), or take it back."""
+    async def high_five(self, me: User, workout_uuid: UUID, on: bool = True) -> Workout:
+        """High-five someone's workout (idempotent), or take it back. Returns the workout."""
         workout = await self._members_workout(workout_uuid)
         if workout.user_id == me.id:
             raise Invalid("That's your own workout")
@@ -152,6 +152,7 @@ class CommunityService:
                 HighFive.__table__.delete().where(HighFive.workout_id == workout.id, HighFive.user_id == me.id)
             )
         await self.db.commit()
+        return workout
 
     async def high_fives_for(self, me: User, since: datetime | None = None) -> list[HighFiveIn]:
         """High-fives on your workouts, latest first."""

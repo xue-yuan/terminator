@@ -12,6 +12,7 @@ from app.api.v1.endpoints import (
     goals,
     plans,
     progress,
+    push,
     recap,
     spotify,
     sync,
@@ -34,3 +35,4 @@ api_router.include_router(sync.router, prefix="/sync", tags=["sync"])
 api_router.include_router(progress.router, prefix="/progress", tags=["progress"])
 api_router.include_router(recap.router, prefix="/recap", tags=["progress"])
 api_router.include_router(community.router, prefix="/community", tags=["community"])
+api_router.include_router(push.router, prefix="/push", tags=["notifications"])

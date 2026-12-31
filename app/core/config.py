@@ -48,6 +48,23 @@ class Settings(BaseSettings):
     COMMUNITY_TZ: str = "Asia/Taipei"
     SPOTIFY_ACCOUNTS_URL: str = "https://accounts.spotify.com"  # overridden in tests
 
+    # Web Push (notifications on the lock screen): the VAPID private key, a P-256
+    # key as url-safe base64 (raw or DER; `uv run python -m app.services.push`
+    # makes one). Empty: notifications are off and the app doesn't offer them.
+    VAPID_PRIVATE_KEY: str = ""
+    # Who sends them, for the push services (Apple's wants an https URL or mailto:).
+    VAPID_SUBJECT: str = "https://t.xueyuan.dev"
+    # Rest alerts on the lock screen need a sender that waits until the rest is
+    # over (a serverless function can't): Upstash QStash calls back then. Empty
+    # token: no rest alerts. The signing keys check that a callback is QStash's.
+    QSTASH_URL: str = "https://qstash.upstash.io"
+    QSTASH_TOKEN: str = ""
+    QSTASH_CURRENT_SIGNING_KEY: str = ""
+    QSTASH_NEXT_SIGNING_KEY: str = ""
+    # This backend's public address, for QStash to call back (on Vercel, the
+    # production domain is used when it's empty).
+    PUBLIC_URL: str = ""
+
     # Passwordless "log in as the dev user" button. Defaults to on only for local.
     DEV_LOGIN_ENABLED: bool | None = None
 
