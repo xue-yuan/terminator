@@ -14,11 +14,12 @@ async def read_recap(
     user: CurrentUser,
     service: RecapSvc,
     period: Period = Query("week"),
-    day: date = Query(description="Any day of the week (Monday to Sunday) or month to review"),
+    day: date = Query(description="Any day of the week (Monday to Sunday), month or year to review"),
     tz: str = Query("UTC", description="IANA time zone the days are in"),
 ) -> RecapOut:
-    """A week's or month's training: totals against the period before, records,
-    exercises and muscles worked, XP banked and titles reached."""
+    """A week's, month's or year's training: totals against the period before,
+    records, exercises and muscles worked, XP banked and titles reached; a year's
+    with its highlights too."""
     try:
         zone = ZoneInfo(tz)
     except (ZoneInfoNotFoundError, ValueError):
